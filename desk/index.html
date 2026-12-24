@@ -411,17 +411,92 @@ const times={morning:'2026-12-30 09:00',late:'2026-12-31 17:01',next:'2027-01-22
 const storeKey='notice-desk.v1'
 const statuses=['待转发','已转发','等反馈','已办']
 const common=['重点关注','限项','需盖章']
-const validParts=arr=>Array.isArray(arr)?unique(arr.filter(x=>typeof x==='string'&&x.trim()&&x.length<=30)).slice(0,60):[]
+const validParts=arr=>Array.isArray(arr)?unique(arr.filter(x=>typeof x==='string'&&x.trim()&&x.length<=30)):[]
 const steps=rows.flatMap(r=>r.steps.map(([day,tm,role,quote,bound],i)=>({r,day,tm,role,quote,bound,id:r.id+'-'+i})))
 const byId=new Map(steps.map(e=>[e.id,e]))
-let state={marks:[],tags:{},progress:{},watch:[]},storageOK=true
-try{
- const stored=JSON.parse(localStorage.getItem(storeKey)||'{}')
- state.marks=validParts(stored.marks).filter(s=>idMap.has(s))
- for(const r of rows)state.tags[r.id]=validParts(stored.tags?.[r.id])
- for(const e of steps)if(statuses.includes(stored.progress?.[e.id]))state.progress[e.id]=stored.progress[e.id]
- state.watch=validParts(stored.watch)
-}catch{storageOK=false}
+const fresh=()=>({marks:[],tags:{},progress:{},watch:[]})
+let state=fresh(),storageOK=true
+const combine=(before,after,now)=>unique([...now.filter(s=>!before.includes(s)||after.includes(s)),...after.filter(s=>!before.includes(s))])
+const field=(...a)=>JSON.stringify(a)
+const record=(s)=>{
+ const map=new Map()
+ for(const r of rows){
+  if(s.marks.includes(r.id))map.set(field('b',r.url),1)
+  for(const label of (s.tags[r.id]||[]))map.set(field('t',r.url,label),1)
+ }
+ for(const e of steps)if(s.progress[e.id])map.set(field('p',e.r.url,e.role),s.progress[e.id])
+ for(const word of s.watch)map.set(field('w',word),1)
+ return map
+}
+function fromRecord(map){
+ const next=fresh()
+ for(const [k,v] of map){
+  if(!v)continue
+  const [type,u,tag]=JSON.parse(k)
+  if(type==='w'&&validParts([u]).length){next.watch.push(u);continue}
+  const r=rows.find(row=>row.url===u)
+  if(!r)continue
+  if(type==='b')next.marks.push(r.id)
+  if(type==='t'&&validParts([tag]).length)(next.tags[r.id]??=[]).push(tag)
+  if(type==='p'&&statuses.includes(v)){
+   const e=steps.find(s=>s.r===r&&s.role===tag)
+   if(e)next.progress[e.id]=v
+  }
+ }
+ return next
+}
+function difference(before,after){
+ const changed=new Map()
+ for(const [k,v] of after)if(v!==before.get(k))changed.set(k,v)
+ for(const k of before.keys())if(!after.has(k))changed.set(k,0)
+ return changed
+}
+/*LOCAL_START*/
+const prefix='notice-desk.v2:'
+let snapshot=new Map()
+function readLocal(){
+ const original=JSON.parse(localStorage.getItem(storeKey)||'{}')||{}
+ const s=fresh()
+ s.marks=validParts(original.marks)
+ for(const r of rows)s.tags[r.id]=validParts(original.tags?.[r.id])
+ for(const e of steps)if(statuses.includes(original.progress?.[e.id]))s.progress[e.id]=original.progress[e.id]
+ s.watch=validParts(original.watch)
+ const map=record(s)
+ for(let i=0;i<localStorage.length;i++){
+  const key=localStorage.key(i)
+  if(!key?.startsWith(prefix))continue
+  const val=localStorage.getItem(key)
+  if(val!=null)map.set(key.slice(prefix.length),JSON.parse(val))
+ }
+ state=fromRecord(map);snapshot=record(state)
+}
+function persist(){
+ try{
+  const changes=difference(snapshot,record(state))
+  for(const [k,v] of changes){
+   const raw=JSON.stringify(v)
+   localStorage.setItem(prefix+k,raw)
+   if(localStorage.getItem(prefix+k)!==raw)throw Error('local write')
+  }
+  readLocal();storageOK=true
+ }catch{storageOK=false}
+}
+function syncTabs(){
+ if(!storageOK)return
+ try{
+  readLocal();render()
+  if(panel.open&&inside.querySelector('.step')&&info){
+   const y=panel.scrollTop;detail(info);panel.scrollTop=y
+  }
+ }catch{storageOK=false}
+}
+try{readLocal()}catch{storageOK=false}
+window.addEventListener('storage',evt=>{
+ if(!evt.key||evt.key===storeKey||evt.key.startsWith(prefix))syncTabs()
+})
+window.addEventListener('pageshow',evt=>{if(evt.persisted)syncTabs()})
+/*LOCAL_END*/
+
 let mode='due',clock='morning',filter='',descending=false,showHistory=false,day,minute,info=null,toastTimer,draft=null,backRef=null
 function say(text){
  clearTimeout(toastTimer)
@@ -429,9 +504,6 @@ function say(text){
  ;(panel.open?panel:document.body).append(b)
  b.textContent=text;b.hidden=false
  toastTimer=setTimeout(()=>{b.hidden=true},2300)
-}
-function persist(){
- try{localStorage.setItem(storeKey,JSON.stringify(state));storageOK=true}catch{storageOK=false}
 }
 const saved=msg=>{persist();render();say(storageOK?msg:'浏览器无法保存，标记只在本次有效')}
 const bookmarked=r=>state.marks.includes(r.id)
@@ -566,7 +638,7 @@ function draftControls(){
 }
 function edit(e,fromDetail){
  info=e;backRef=fromDetail?e:null
- draft={tags:manual(e.r).slice(),status:status(e)}
+ draft={tags:manual(e.r).slice(),status:status(e),fromTags:manual(e.r).slice(),fromStatus:status(e)}
  sheet('标签与进度','<p class="smalltitle">'+esc(e.r.short)+'</p><h4>这一步<small>'+md(e.day)+' · '+esc(e.role)+'</small></h4><div class="chips" id="progress"></div><h4>整份通知<small>可多选</small></h4><div class="chips" id="tags"></div><div class="inputs"><input id="tagName" aria-label="自定义标签" placeholder="自定义标签" maxlength="15" autocomplete="off">'+btn('addTag','','添加')+'</div><p class="caption">标记仅保存在当前浏览器。</p>'+btn('saveTags','','保存','primary full'),fromDetail)
  draftControls()
 }
@@ -634,8 +706,8 @@ document.addEventListener('click',event=>{
  case 'addTag':addTag();break
  case 'saveTags':
   if(!addTag())return
-  state.tags[info.r.id]=draft.tags
-  updateProgress(info,draft.status)
+  state.tags[info.r.id]=combine(draft.fromTags,draft.tags,manual(info.r))
+  if(draft.status!==draft.fromStatus)updateProgress(info,draft.status)
   if(backRef){detail(info);backRef=null}else hide()
   saved('标记已保存');break
  case 'complete':{
