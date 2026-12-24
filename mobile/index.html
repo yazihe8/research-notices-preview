@@ -361,10 +361,35 @@ details.fulltext summary{cursor:pointer;padding:14px 0 8px;color:var(--accent);f
 .foot [data-act=tag] .labeltxt{min-width:0}
 #inside a{overflow-wrap:anywhere}
 footer a{min-height:32px}
+.pairSteps{list-style:none;padding:0;margin:2px 0 4px;counter-reset:step}
+.pairSteps li{position:relative;counter-increment:step;padding-left:39px;font-size:16px;line-height:1.65}
+.pairSteps li+li{margin-top:20px}
+.pairSteps li::before{content:counter(step);position:absolute;left:0;top:0;display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#e4f1ea;color:var(--accent);font:600 17px Georgia,serif}
+.pairSteps strong{display:block;margin-bottom:4px;font-weight:600}
+.pairSteps li div{font-size:15px;color:#405c54}
+#desktopAddress{margin-top:14px}
+#copyDesktop+.caption{text-align:center}
+#connect svg{stroke-linejoin:round}
+/* A broad painted stroke sits behind just the date or time; keep the numbers opaque. */
+:root{--brush-shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 20' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.84' d='M2 8L16 5 11 5Q86 1 140 3Q184 0 231 2L228 4 238 5 229 6 239 8 233 10 235 12 218 12 228 14Q191 11 121 14Q72 14 6 18L11 16 1 15 7 13 0 12 8 10Z'/%3E%3Cpath fill-opacity='.55' d='M9 19Q144 10 236 15Q152 11 9 19M19 4Q72 0 122 1L107 2 47 3ZM3 11Q76 5 225 7L196 10 5 15Z'/%3E%3Cpath fill-opacity='.5' d='M208 1L239 1 229 2ZM22 19L92 15 66 18ZM5 6L45 4 22 6Z'/%3E%3C/svg%3E")}
+.line .due:is(.hot,.soon),.step .moment>span:first-child:is(.hot,.soon),.day time:is(.hot,.soon){
+ position:relative;display:inline-block;isolation:isolate;color:var(--ink);background:none;white-space:nowrap
+}
+.line .due:is(.hot,.soon){padding:3px 4px;margin-left:-3px;font-size:15px;font-weight:650}
+.line .due.hot,.step .moment>span:first-child.hot,.day time.hot{--paint:#ff7468;color:#8a201f}
+.line .due.soon,.step .moment>span:first-child.soon,.day time.soon{--paint:#ffd343;color:#61410b}
+.line .due:is(.hot,.soon)::before,.step .moment>span:first-child:is(.hot,.soon)::before,.day time:is(.hot,.soon)::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;left:-.18em;right:-.18em;height:.68em;bottom:-.02em;
+ background:var(--paint);opacity:.78;transform:rotate(-1.4deg);
+ -webkit-mask:var(--brush-shape) center/100% 100% no-repeat;mask:var(--brush-shape) center/100% 100% no-repeat
+}
+.line .due:is(.hot,.soon)::before{bottom:.17em;left:-.04em;right:-.04em}
+.day time:is(.hot,.soon)::before{height:.32em;bottom:-.04em;left:-.09em;right:-.10em}
+#copyBox{min-height:min(55dvh,440px);line-height:1.68;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:360px){header #timePick{font-size:11.5px} nav [data-mode]{font-size:14px;margin-right:12px} .foot [data-act=tag]{max-width:33%}}
 @media(max-width:340px){nav [data-mode]{margin-right:8px}nav .square{width:39px}nav{padding-right:4px}header #connect{padding:0 7px}}
 
-.boot{margin:42px 6px 12px;line-height:1.8;color:#145744}.boot a{display:block;justify-content:flex-start;text-decoration:underline}header #timePick{min-height:42px}.foot button{min-height:44px}</style>
+.boot{margin:42px 6px 12px;line-height:1.8;color:#145744}.boot a{display:block;justify-content:flex-start;text-decoration:underline}header #timePick{min-height:42px}.foot button{min-height:44px}.toSync{position:absolute;right:var(--edge);bottom:11px;background:#07332def;color:#f8fff9;min-height:39px;padding:0 11px;border-radius:7px;box-shadow:0 0 0 1px #a2cfbb8c;font-size:14px;font-weight:500}</style>
 </head>
 <body>
 <main>
@@ -398,7 +423,7 @@ footer a{min-height:32px}
      <use href="#kyfir" transform="translate(224 119) scale(.74)"/><use href="#kyfir" transform="translate(248 122) scale(1.14)"/><use href="#kyfir" transform="translate(396 123) scale(1.64)"/><use href="#kyfir" transform="translate(369 118) scale(.85)"/>
     </g>
    </svg>
-<h1>科研申报</h1>
+<h1>科研申报</h1><a class="toSync" href="https://ky-notices-dev-8b6f.pages.dev/" rel="noreferrer">打开同步版</a>
 
 <button id="timePick" aria-label="检查通知更新"></button>
 </header>
@@ -671,14 +696,15 @@ function mainEvent(r,selected=steps){
 function groupLabel(date,events,due){
  const y=date.slice(0,4),style=due&&events.some(e=>!ended(e)&&!done(e))?tone(events.find(e=>!ended(e)&&!done(e))):''
  const note=due?rel(date):''
- return '<div class="day"><time datetime="'+date+'">'+md(date)+'</time><i>'+y+'</i>'+(note?'<em class="'+style+'">'+note+'</em>':'')+'</div>'
+ return '<div class="day"><time class="'+style+'" datetime="'+date+'">'+md(date)+'</time><i>'+y+'</i>'+(note?'<em class="'+style+'">'+note+'</em>':'')+'</div>'
 }
 function link(url,name,svg){return '<a rel="noopener noreferrer" target="_blank" href="'+esc(url)+'">'+icon(svg)+esc(name)+'</a>'}
 function item(e,isDue){
  const r=e.r,active=bookmarked(r),st=status(e)
  const extra=unique([...manual(r),...watches(r)]).join(' · ')
  const label=extra||'加标签'
- const summary=e.day?'<span class="due '+tone(e)+'">'+when(e,!isDue)+'</span><span class="role">'+esc(e.role)+'</span>':''
+ const emphasis=isDue&&!e.tm&&!ended(e)&&e.bound!=='before'?'':tone(e)
+ const summary=e.day?'<span class="due '+emphasis+'">'+when(e,!isDue)+'</span><span class="role">'+esc(e.role)+'</span>':''
  const line=summary+(st?'<span class="statusword">'+esc(st)+'</span>':'')+(r.archived?'<span>历史记录</span>':'')
  const payload=btn('open',e.id,
    (line?'<span class="line">'+line+'</span>':'')+
@@ -795,11 +821,16 @@ function filterDrawer(){
  options+=group('办理进度',statuses)
  sheet('筛选和排序',options+'<div class="tools">'+btn('reset','','清空','secondary')+btn('close','','完成','primary')+'</div>')
 }
+function forwardText(r){
+ const quotes=unique(steps.filter(s=>s.r===r&&s.day).map(s=>s.quote.trim()).filter(q=>q&&r.text.includes(q)))
+ const paras=quotes.length?quotes:r.text.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
+ const title='【'+r.title.trim().replace(/^【([\s\S]*)】$/,'$1')+'】'
+ return [title,...paras,'官网原文 '+r.url].join('\n\n')
+}
 async function copyNotice(e){
- const r=e.r
- const txt=[r.title,...steps.filter(s=>s.r===r).map(s=>s.quote),'官网原文 '+r.url,...r.files.map(f=>f.name+' '+f.url)].join(String.fromCharCode(10))
- try{await navigator.clipboard.writeText(txt);say('已复制原文和链接')}
- catch{backRef=e;sheet('转发文字','<textarea id="copyBox" readonly aria-label="转发文字">'+esc(txt)+'</textarea><p class="caption">长按选中的文字复制</p>',true);$('copyBox').select()}
+ const txt=forwardText(e.r)
+ try{await navigator.clipboard.writeText(txt);say('已复制转发文字')}
+ catch{backRef=e;sheet('转发文字','<textarea id="copyBox" readonly aria-label="转发文字">'+esc(txt)+'</textarea><p class="caption">长按选中的文字复制</p>',true);$('copyBox').focus();$('copyBox').select();$('copyBox').setSelectionRange(0,txt.length)}
 }
 
 
